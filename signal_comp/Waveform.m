@@ -92,6 +92,8 @@ classdef Waveform < matlab.System
             obj.prmbSeq = obj.makeRandomSeq(obj.prmbSeqLen);
             % obj.prmbSeq = zeros(1, obj.prmbSeqLen, 'uint8');
 
+            % hexStr = dec2hex(bin2dec(char(reshape(obj.trngSeq,[],4) + '0'))).';
+            % hexStr = dec2hex(bin2dec(char(reshape(obj.prmbSeq,[],4) + '0'))).';
         end
 
         function bits = makeRandomSeq(~, N)
