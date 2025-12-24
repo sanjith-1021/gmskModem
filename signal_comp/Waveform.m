@@ -7,9 +7,11 @@ classdef Waveform < matlab.System
         Q1
         Q2
         Q3
+        codeRate
+        wf_crnc
         pldLenEncBits = 0
         pldBitPad = 0
-
+        
         prmbSeqLen
         trngSeqLen   
         prmbSeq
@@ -17,6 +19,7 @@ classdef Waveform < matlab.System
 
         pldBlockLen
         burstBlockLen
+        encInpBlockBytes
 
         bitMapMask
     end
@@ -35,12 +38,24 @@ classdef Waveform < matlab.System
         
         function obj = init(obj)
             switch obj.waveformId
-                case 0
-                    obj.pldLenInfBytes = 34;
-                    obj.pldLenEncBits = 544; % Rate 1/2
-                    obj.pldBitPad = 0;
+                case 0 % fec rate 1/2
                     obj.prmbSeqLen = 48;
                     obj.trngSeqLen = 32;
+
+                    % fec encoder parameters
+                    obj.P  = 17;
+                    obj.Q0 = 9;
+                    obj.Q1 = 5;
+                    obj.Q2 = 14;
+                    obj.Q3 = 1;
+
+                    obj.wf_crnc = 0;
+                    obj.pldLenInfBytes = 34;
+                    obj.pldLenEncBits = 544; % Rate 1/2
+                    obj.encInpBlockBytes = 34;
+                    obj.codeRate = CodeRates.R1_2;
+                    obj.pldLenEncBits = 544;
+                    obj.pldBitPad = 0;
                     
                 otherwise
                     obj.pldLenInfBytes = 0;

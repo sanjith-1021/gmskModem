@@ -5,6 +5,7 @@ classdef TxBurst < matlab.System
         pldEncBits
         pldIlvBits
         bitVector
+        filtrdBitVector
         symbVector
         signal
     end

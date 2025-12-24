@@ -25,14 +25,13 @@ classdef GaussianFilter < matlab.System
             obj.firFilt  = dsp.FIRFilter('Numerator',obj.tapsQ15);
         end
         function stepImpl(obj, burst)
-            bitVector = burst.bitVector;
-            rampdVector = [0.5 0.5 bitVector 0.5 0.5];
-            bitUsmpld  = repelem(rampdVector,obj.SPS);
+            bitUsmpld  = repelem(burst.bitVector,obj.SPS);
+            % bitUsmpld  = upsample(burst.bitVector,obj.SPS);
             mapdSymb = bitUsmpld*2-1;
-
-            bitFiltrd = conv(mapdSymb, obj.tapsQ15, 'same');
+            bitFiltrd = conv(mapdSymb, obj.tapsQ15);
+            % bitFiltrd = obj.firFilt(mapdSymb.').';
             bitFiltrd = bitFiltrd/(2^obj.gainAdj);
-            burst.bitVector = GaussianFilter.sat16(bitFiltrd);
+            burst.filtrdBitVector = GaussianFilter.sat16(bitFiltrd);
         end
     end
 
@@ -48,7 +47,7 @@ classdef GaussianFilter < matlab.System
     end
 
     methods
-        function taps = getQuantizedTaps(obj), taps = obj.tapsQ15; end
+        function taps = getQuantizedTaps(obj), taps = obj.taps_q15; end
         function g    = getQuantizedGain(obj), g    = obj.gainQ15;  end
     end
 end

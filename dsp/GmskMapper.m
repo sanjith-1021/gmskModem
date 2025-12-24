@@ -2,7 +2,7 @@ classdef GmskMapper < matlab.System
     % GMSK mapper implementation using precalculated values
     properties
         lutSize       = 2^9               
-        accBits       = 32
+        accBits       = 16
         bitGainReduct = 8
     end
 
@@ -26,8 +26,10 @@ classdef GmskMapper < matlab.System
         end
 
         function stepImpl(obj, burst)
-            
-            bv = int32(burst.bitVector/(2^obj.bitGainReduct));
+            % filtrdBitVector = double(burst.filtrdBitVector);
+            % bv = int32(floor(filtrdBitVector/(2^obj.bitGainReduct)));
+            bv = int32(floor(burst.filtrdBitVector/(2^obj.bitGainReduct)));
+            % stem(bv);
             acc = 0;
             cx = zeros(length(bv),1);
             for k = 1:length(bv)
@@ -38,14 +40,9 @@ classdef GmskMapper < matlab.System
                 cx(k) = acc;
             end
             idx = mod(cx, obj.lutSize);
-
+            % stem(cx);
             I = obj.cosLutQ15(idx+1);
             Q = obj.sinLutQ15(idx+1);
-
-            windCoeff = hanning(16);
-            I(1 : 8) = int16(double(I(1 : 8)).*windCoeff(1 : 8));I(end - 8  + 1: end) = int16(double(I(end - 8 + 1 : end)).*windCoeff(9 : 16));
-            Q(1 : 8) = int16(double(Q(1 : 8)).*windCoeff(1 : 8));Q(end - 8  + 1: end) = int16(double(Q(end - 8 + 1 : end)).*windCoeff(9 : 16));
-
             burst.symbVector = double(I) + 1i*double(Q);
         end
     end
