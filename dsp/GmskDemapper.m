@@ -34,8 +34,14 @@ classdef GmskDemapper < matlab.System
             % CORDIC expects cartin(1,16,14). Convert: Q15 -> Q14 by dividing by 2.
             cartin_q14 = double(rx) / 2;  % complex double, scaled to Q14 range
 
-            phase18 = cordic_atan_mex(cartin_q14);
-            phaseRad = phase18 ./ 2^15;
+            if exist('cordic_atan_mex', 'file') == 3
+                phase18 = cordic_atan_mex(cartin_q14);
+                phaseRad = phase18 ./ 2^15;
+            else
+                % Fallback to MATLAB atan2 when MEX is unavailable (e.g., Windows build missing).
+                phaseRad = atan2(imag(cartin_q14), real(cartin_q14));
+                phase18 = int32(round(phaseRad .* 2^15));
+            end
             phaseUnwrapped = unwrap(phaseRad);
             dphi = [phaseUnwrapped(1); diff(phaseUnwrapped)];
 

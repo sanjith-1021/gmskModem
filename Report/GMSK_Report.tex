@@ -1,0 +1,150 @@
+\documentclass[tikz,border=8pt]{standalone}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,decorations.pathreplacing}
+
+\begin{document}
+
+% ========== First Diagram: Burst Waveform Structure ==========
+\begin{tikzpicture}[font=\sffamily]
+% ---------- Parameters (edit these labels if you want exact numbers shown) ----------
+\def\Preamble{48}      % preamble length in bits (from waveformId 0)
+\def\Train{32}         % training length in bits (from waveformId 0)
+% Payload length in bits (example: 544 for your wf0 encoded payload, no pad)
+\def\Payload{544}
+% For display only (quarters)
+\pgfmathsetmacro{\PayloadQ}{\Payload/4}
+\pgfmathsetmacro{\TrainQ}{\Train/4}
+
+% ---------- Drawing sizes (visual only; not to scale unless you tune) ----------
+\def\H{1.1}           % block height
+\def\Wpre{4.2}        % preamble block width
+\def\Wp{3.2}          % payload-quarter width
+\def\Wt{2.3}          % training-quarter width
+
+% ---------- Colors ----------
+\definecolor{precol}{RGB}{220,235,255}
+\definecolor{paycol}{RGB}{220,255,220}
+\definecolor{trncol}{RGB}{255,235,220}
+
+% ---------- Start position ----------
+\coordinate (x0) at (0,0);
+
+% ---------- Preamble ----------
+\draw[fill=precol] (x0) rectangle ++(\Wpre,\H);
+\node at ($(x0)+(\Wpre/2,\H/2)$) {\textbf{PREAMBLE}};
+\node[below] at ($(x0)+(\Wpre/2,0)$) {\small $\Preamble$ bits};
+\coordinate (x1) at ($(x0)+(\Wpre,0)$);
+
+% ---------- 4 Payload/Training quarters ----------
+\foreach \i in {1,2,3,4}{
+    % Payload quarter
+    \draw[fill=paycol] (x1) rectangle ++(\Wp,\H);
+    \node at ($(x1)+(\Wp/2,\H/2)$) {\textbf{PAYLOAD}$_{\i}$/4};
+    \node[below] at ($(x1)+(\Wp/2,0)$) {\small $\Payload/4$ bits};
+    \coordinate (x2) at ($(x1)+(\Wp,0)$);
+    
+    % Training quarter
+    \draw[fill=trncol] (x2) rectangle ++(\Wt,\H);
+    \node at ($(x2)+(\Wt/2,\H/2)$) {\textbf{TRNG}$_{\i}$/4};
+    \node[below] at ($(x2)+(\Wt/2,0)$) {\small $\Train/4$ bits};
+    \coordinate (x1) at ($(x2)+(\Wt,0)$);
+}
+
+% ---------- Title and bracket ----------
+\node[above=8pt] at ($(x0)!0.5!(x1)+(0,\H)$) {\Large \textbf{Burst Waveform Structure}};
+
+% Optional: total length label (symbolic)
+\draw[decorate,decoration={brace,amplitude=5pt}]
+    ($(x0)+(0,-0.7)$) -- ($(x1)+(0,-0.7)$)
+    node[midway,below=6pt]{\small Total burst bits: $\Preamble + \Payload + \Train$};
+\end{tikzpicture}
+
+\vspace{3cm} % Space between diagrams
+
+% ========== Second Diagram: RxDemodulator ==========
+\begin{tikzpicture}[
+    font=\sffamily,
+    block/.style={draw, rounded corners, align=center, minimum height=10mm, minimum width=30mm},
+    small/.style={draw, rounded corners, align=center, minimum height=8mm, minimum width=26mm},
+    io/.style={draw, rounded corners, align=center, minimum height=9mm, minimum width=28mm},
+    line/.style={-Latex, thick}
+]
+
+% ------------------ Outside I/O ------------------
+\node[io] (in) {Input\\ \textbf{rawSig}\\ complex I/Q samples};
+
+% ------------------ Internal pipeline blocks - Row 1 ------------------
+\node[small, right=15mm of in] (chunk) {Normalize / Chunk\\ (\texttt{autoChunk})\\ split stream into bursts};
+
+\node[small, right=20mm of chunk] (rrc) {Optional RRC\\(currently bypassed)};
+
+\node[block, right=32mm of rrc] (atan) {Phase Estimation\\ $\phi[n] = \operatorname{atan2}(Q[n],I[n])$\\ (or CORDIC MEX)};
+
+\node[small, right=25mm of atan] (unwrap) {Phase Unwrap\\ remove $\pm\pi$ jumps};
+
+\node[block, right=25mm of unwrap] (diff) {Phase Difference (Discriminator)\\ $d\phi[n] = \phi_u[n]-\phi_u[n-1]$\\ (real-valued)};
+
+% Debug node above atan
+\node[small, above=15mm of atan] (cumsum) {Debug:\\ \texttt{cumSamples = cumsum(rx)}};
+
+% ------------------ Row 2: Symbol processing ------------------
+\node[block, below=18mm of diff] (sample) {Symbol Sampling\\ start = group delay\\ index: $n_k = n_0 + k\cdot SPS$};
+
+\node[small, right=25mm of sample] (slicer) {Hard Decision\\ bit $= [d\phi \ge \theta]$};
+
+\node[block, right=25mm of slicer] (mask) {Payload Extraction\\ use \texttt{bitMapMask}\\ keep only \texttt{PAYLOAD} positions};
+
+% Output node
+\node[io, right=20mm of mask] (out) {Outputs\\(burst object fields)\\ 
+    \begin{tabular}{l}
+        \texttt{rxb.signal} (raw)\\
+        \texttt{rxb.filtrdBitVector} ($d\phi$)\\
+        \texttt{rxb.bitVector} (hard bits)\\
+        \texttt{rxb.pldEncBits} (payload bits)\\
+        \texttt{rxb.cumSamples} (debug)
+    \end{tabular}
+};
+
+% Parameters note - positioned below rrc
+\node[below=18mm of rrc, align=center] (params) {
+    \textbf{Key parameters}\\
+    SPS = \texttt{samplesPerSymbol}\\
+    Gaussian span = \texttt{gaussSpanSymbols}\\
+    Threshold $\theta$ = \texttt{slicerThreshold}
+};
+
+% ------------------ RxDemodulator big box ------------------
+\node[draw, very thick, rounded corners, inner sep=12pt, 
+      fit={(in) (out) (chunk) (rrc) (atan) (unwrap) (diff) (cumsum) (sample) (slicer) (mask) (params)}] (bigfit) {};
+\node[above=8pt of bigfit.north] {\Large \textbf{RxDemodulator}};
+
+% ------------------ Connections ------------------
+\draw[line] (in) -- (chunk);
+
+\draw[line] (chunk) -- node[above, font=\scriptsize]{per-burst\\\texttt{rawSig}} (rrc);
+
+\draw[line] (rrc) -- node[above, font=\scriptsize]{\texttt{rxb.symbVector} = rawSig} (atan);
+
+\draw[line] (atan) -- (unwrap);
+
+\draw[line] (unwrap) -- (diff);
+
+% Branch: store debug cumulative sum
+\draw[line] (atan.north) -- ++(0,8mm) -| (cumsum.south);
+
+% dphi to sampling - vertical connection
+\draw[line] (diff.south) -- node[right, font=\scriptsize, align=left, xshift=2mm]{\texttt{rxb.symbVector}\\overwritten\\with $d\phi$} (sample.north);
+
+\draw[line] (sample) -- node[above, font=\scriptsize]{symbol-rate samples} (slicer);
+
+\draw[line] (slicer) -- node[above, font=\scriptsize]{\texttt{rxb.bitVector}} (mask);
+
+% Send to outputs
+\draw[line] (mask) -- (out);
+
+% Parameters connection
+\draw[dashed] (rrc.south) -- (params.north);
+
+\end{tikzpicture}
+
+\end{document}

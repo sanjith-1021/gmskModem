@@ -31,7 +31,7 @@ classdef TxModulator < matlab.System
       obj.gf(blocks{i});
       obj.gm(blocks{i});
       signal_out = [signal_out, blocks{i}.symbVector];
-      % obj.rrc(blocks{i});
+      %obj.rrc(blocks{i});
     end
 
     % flat out blocks

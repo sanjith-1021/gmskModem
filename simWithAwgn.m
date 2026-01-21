@@ -12,5 +12,9 @@ function txb = simWithAwgn(fs, symbRate, wf, txm, rxd, n)
     txb{1}.pldInfBits = infBlocks;
     % MOD_TX, CC
     [cc_signal] = txm(txb);
+
+    rxBits = rxd(cc_signal);
+
+    
 end
 

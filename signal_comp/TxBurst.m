@@ -8,6 +8,7 @@ classdef TxBurst < matlab.System
         filtrdBitVector
         symbVector
         signal
+        cumSamples
     end
 
     methods
